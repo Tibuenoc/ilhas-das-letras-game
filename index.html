@@ -123,7 +123,9 @@ dialog input{font:inherit;font-size:20px;padding:10px;border:2px solid #ccc;bord
 const VOW=['a','e','i','o','u'];          // ordem das famílias silábicas (ta te ti to tu)
 const VBOOK=['i','u','o','a','e'];        // ordem do manual Trix
 const DIT=['ui','iu','oi','ou','ai','au','ei','eu'];
-const NAME={a:'á',e:'é',i:'i',o:'ó',u:'u',p:'pê',t:'tê',l:'éle',d:'dê',m:'éme',v:'vê',n:'éne',c:'cê',q:'quê',b:'bê',f:'éfe',r:'érre',j:'jota',g:'guê',s:'ésse',z:'zê',h:'agá',x:'xis',k:'capa',w:'dâblio',y:'ípsilon'};
+// vogais sozinhas: a voz lê 'ó' ou 'u' isolados como nome do carácter ("o com acento", "u com trema"), por isso usam-se interjeições
+const VSND={a:'ah',e:'eh',i:'ih',o:'oh',u:'uh'};
+const NAME={a:'ah',e:'eh',i:'ih',o:'oh',u:'uh',p:'pê',t:'tê',l:'éle',d:'dê',m:'éme',v:'vê',n:'éne',c:'cê',q:'quê',b:'bê',f:'éfe',r:'érre',j:'jota',g:'guê',s:'ésse',z:'zê',h:'agá',x:'xis',k:'capa',w:'dâblio',y:'ípsilon'};
 const ABC='abcdefghijklmnopqrstuvwxyz'.split('');
 const NAS=['an','en','in','on','un'],NASM=['am','em','im','om','um'];
 const XS=[['ch','peixe'],['z','exame'],['cs','táxi'],['s','próximo']];
@@ -203,8 +205,8 @@ const lvlHead=(it,i)=>i==0||ISL[i-1].lv!=it.lv?`<div class="lvl">${LVL[it.lv]}</
 let voice=null;
 const pick=()=>{try{const v=speechSynthesis.getVoices();voice=v.find(x=>/pt[-_]PT/i.test(x.lang))||v.find(x=>/^pt/i.test(x.lang))||null}catch(e){}};
 try{pick();speechSynthesis.onvoiceschanged=pick}catch(e){}
-const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-PT';if(voice)u.voice=voice;u.rate=.8;speechSynthesis.speak(u)}catch(e){}};
-const sp=s=>s.replace(/e$/,'é').replace(/o$/,'ó'); // sílaba falada com vogal aberta
+const say=t=>{try{const k=norm(String(t).trim());if(k.length==1&&VSND[k])t=VSND[k];speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-PT';if(voice)u.voice=voice;u.rate=.8;speechSynthesis.speak(u)}catch(e){}};
+const sp=s=>s.length==1&&VSND[s]?VSND[s]:s.replace(/e$/,'é').replace(/o$/,'ó'); // sílaba falada com vogal aberta
 
 /* ---------- desenhos ---------- */
 const P={
@@ -614,7 +616,7 @@ function paisIn(){
  <button class="sbtn" id="pall">${S.all?'Seguir a ordem das ilhas':'Abrir todas as ilhas'}</button><button class="sbtn" id="ptest">Testar voz</button><button class="sbtn" id="preset">Apagar progresso</button><button class="sbtn" id="px">Fechar</button>
  <p class="small">O progresso fica guardado só neste aparelho.</p>`;
  D.querySelector('#pall').onclick=()=>{S.all=!S.all;save();D.close();showMap()};
- D.querySelector('#ptest').onclick=()=>say('Olá! Ta, té, ti, tó, tu. Tatu!');
+ D.querySelector('#ptest').onclick=()=>say('Olá! Ih, uh, oh, ah, eh. Ta, té, ti, tó, tu. Tatu!');
  D.querySelector('#preset').onclick=e=>{if(e.target.dataset.sure){S={prog:{},cromos:[],all:false};save();D.close();showMap()}else{e.target.dataset.sure=1;e.target.textContent='Tem a certeza? Toque outra vez'}};
  D.querySelector('#px').onclick=()=>D.close();
 }
