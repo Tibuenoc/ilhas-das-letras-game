@@ -194,8 +194,9 @@ let S={prog:{},cromos:[],all:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ilhas-letras')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('ilhas-letras',JSON.stringify(S))}catch(e){}};
 window.claude?.hot?.snapshot?.(()=>S);
+if(!('v6' in S)){S.all=false;S.v6=1} // nova versão: volta a bloquear por ordem
 const totalStars=()=>Object.values(S.prog).reduce((a,b)=>a+(b||0),0);
-const open=i=>!ISL[i].soon; // fase de teste: todas as ilhas abertas
+const open=i=>!ISL[i].soon&&(i==0||S.all||(S.prog[ISL[i-1].id]||0)>0); // cada ilha abre quando a anterior é concluída; os pais podem abrir todas
 const lvlHead=(it,i)=>i==0||ISL[i-1].lv!=it.lv?`<div class="lvl">${LVL[it.lv]}</div>`:'<div class="dots"></div>';
 
 /* ---------- voz ---------- */
@@ -600,10 +601,10 @@ function showAlbum(){
 const D=document.getElementById('dlg');
 function showPais(){
  const a=6+Math.floor(Math.random()*4),b=6+Math.floor(Math.random()*4);
- D.innerHTML=`<h2 style="font-size:26px;margin-bottom:8px">Área dos pais</h2><p>Para entrar: quanto é ${a} × ${b}?</p><form id="pf"><input id="pin" inputmode="numeric" autocomplete="off"> <button class="sbtn">Entrar</button> <button type="button" class="sbtn" id="px">Fechar</button></form>`;
+ D.innerHTML=`<h2 style="font-size:26px;margin-bottom:8px">Área dos pais</h2><p>Para entrar, escreve a palavra-chave.</p><form id="pf"><input id="pin" type="password" autocomplete="off" autocapitalize="off" style="width:180px"> <button class="sbtn">Entrar</button> <button type="button" class="sbtn" id="px">Fechar</button></form>`;
  D.showModal();
  D.querySelector('#px').onclick=()=>D.close();
- D.querySelector('#pf').onsubmit=e=>{e.preventDefault();if(+D.querySelector('#pin').value==a*b)paisIn();else D.querySelector('#pin').value=''};
+ D.querySelector('#pf').onsubmit=e=>{e.preventDefault();if(norm(D.querySelector('#pin').value.trim())=='pais')paisIn();else D.querySelector('#pin').value=''};
 }
 function paisIn(){
  const vName=voice?`${voice.name} (${voice.lang})`:'nenhuma voz portuguesa encontrada neste aparelho';
