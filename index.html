@@ -202,10 +202,29 @@ const open=i=>!ISL[i].soon&&(i==0||S.all||(S.prog[ISL[i-1].id]||0)>0); // cada i
 const lvlHead=(it,i)=>i==0||ISL[i-1].lv!=it.lv?`<div class="lvl">${LVL[it.lv]}</div>`:'<div class="dots"></div>';
 
 /* ---------- voz ---------- */
-let voice=null;
-const pick=()=>{try{const v=speechSynthesis.getVoices();voice=v.find(x=>/pt[-_]PT/i.test(x.lang))||v.find(x=>/^pt/i.test(x.lang))||null}catch(e){}};
-try{pick();speechSynthesis.onvoiceschanged=pick}catch(e){}
-const say=t=>{try{const k=norm(String(t).trim());if(k.length==1&&VSND[k])t=VSND[k];speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-PT';if(voice)u.voice=voice;u.rate=.8;speechSynthesis.speak(u)}catch(e){}};
+const SS=window.speechSynthesis||null;
+let voice=null,voices=[],spoke=false,cur=null,timer=0;
+const ptVoices=()=>voices.filter(x=>/^pt/i.test(x.lang));
+const pick=()=>{try{voices=SS?SS.getVoices():[];const pv=ptVoices();
+ voice=pv.find(x=>x.name==S.voice)||pv.find(x=>/pt[-_]PT/i.test(x.lang)&&x.localService)||pv.find(x=>/pt[-_]PT/i.test(x.lang))||pv.find(x=>x.localService)||pv[0]||null}catch(e){}};
+if(SS){pick();try{SS.addEventListener('voiceschanged',pick)}catch(e){SS.onvoiceschanged=pick}}
+const say=t=>{
+ if(!SS)return;
+ try{
+  t=String(t);const k=norm(t.trim());if(k.length==1&&VSND[k])t=VSND[k];
+  if(!voices.length)pick();
+  clearTimeout(timer);
+  SS.cancel();
+  cur=new SpeechSynthesisUtterance(t); // guardado numa variável para o Chrome não o perder a meio
+  if(voice){cur.voice=voice;cur.lang=voice.lang}else cur.lang='pt-PT';
+  cur.rate=S.rate||0.5;cur.pitch=1.05;cur.volume=1;
+  const go=()=>{try{if(SS.paused)SS.resume();SS.speak(cur)}catch(e){}};
+  // a 1.ª fala tem de sair logo dentro do toque (iPhone/iPad); depois espera um pouco para o cancel() não engolir a fala (Chrome/Android)
+  if(!spoke){spoke=true;go()}else timer=setTimeout(go,120);
+ }catch(e){console.warn('voz',e)}
+};
+// desbloqueia o som no primeiro toque em qualquer sítio
+document.addEventListener('pointerdown',()=>{if(spoke||!SS)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;SS.speak(u);spoke=true}catch(e){}},true);
 const sp=s=>s.length==1&&VSND[s]?VSND[s]:s.replace(/e$/,'é').replace(/o$/,'ó'); // sílaba falada com vogal aberta
 
 /* ---------- desenhos ---------- */
@@ -609,13 +628,17 @@ function showPais(){
  D.querySelector('#pf').onsubmit=e=>{e.preventDefault();if(norm(D.querySelector('#pin').value.trim())=='pais')paisIn();else D.querySelector('#pin').value=''};
 }
 function paisIn(){
- const vName=voice?`${voice.name} (${voice.lang})`:'nenhuma voz portuguesa encontrada neste aparelho';
+ pick();const pv=ptVoices();
+ const vSel=pv.length?`<label class="small" for="pvoz">Voz:</label> <select id="pvoz" style="font:inherit;font-size:16px;padding:6px;border-radius:10px;max-width:100%">${pv.map(v=>`<option ${voice&&v.name==voice.name?'selected':''}>${v.name.replace(/[<>&"]/g,'')} (${v.lang})</option>`).join('')}</select>`:`<p class="small"><b>Este aparelho não tem nenhuma voz em português${SS?'':' (nem leitura em voz alta)'}.</b> Instale a voz "Português (Portugal)" nas definições do tablet (Texto para voz / Conteúdo falado) e volte a abrir o jogo.</p>`;
+ const rt=S.rate||0.5;
  D.innerHTML=`<h2 style="font-size:26px;margin-bottom:8px">Área dos pais</h2>
- ${ISL.filter(i=>!i.soon).map(i=>`<p style="margin:4px 0">${i.name}: <b>${'★'.repeat(S.prog[i.id]||0)||'ainda não jogada'}</b></p>`).join('')}
- <p class="small">Voz: ${vName}. Se a voz não for de Portugal, instale a voz "Português (Portugal)" nas definições do tablet.</p>
- <button class="sbtn" id="pall">${S.all?'Seguir a ordem das ilhas':'Abrir todas as ilhas'}</button><button class="sbtn" id="ptest">Testar voz</button><button class="sbtn" id="preset">Apagar progresso</button><button class="sbtn" id="px">Fechar</button>
+ ${vSel}
+ <p class="small" style="margin:10px 0 2px">Velocidade da voz: <b id="prv">${rt}</b></p><div>${[0.4,0.5,0.6,0.8,1].map(r=>`<button class="sbtn" data-rt="${r}" style="${r==rt?'outline:3px solid var(--p)':''}">${r==0.5?'0.5 (lenta)':r==1?'1 (normal)':r}</button>`).join('')}</div>
+ <details style="margin:10px 0"><summary>Progresso por ilha</summary>${ISL.filter(i=>!i.soon).map(i=>`<p style="margin:4px 0">${i.name}: <b>${'★'.repeat(S.prog[i.id]||0)||'ainda não jogada'}</b></p>`).join('')}</details><button class="sbtn" id="pall">${S.all?'Seguir a ordem das ilhas':'Abrir todas as ilhas'}</button><button class="sbtn" id="ptest">Testar voz</button><button class="sbtn" id="preset">Apagar progresso</button><button class="sbtn" id="px">Fechar</button>
  <p class="small">O progresso fica guardado só neste aparelho.</p>`;
  D.querySelector('#pall').onclick=()=>{S.all=!S.all;save();D.close();showMap()};
+ const sel=D.querySelector('#pvoz');if(sel)sel.onchange=()=>{const v=pv[sel.selectedIndex];S.voice=v.name;voice=v;save();say('Olá! Eu sou a Lia.')};
+ D.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{S.rate=+b.dataset.rt;save();D.querySelectorAll('[data-rt]').forEach(x=>x.style.outline='');b.style.outline='3px solid var(--p)';D.querySelector('#prv').textContent=S.rate;say('Ta, té, ti, tó, tu.')});
  D.querySelector('#ptest').onclick=()=>say('Olá! Ih, uh, oh, ah, eh. Ta, té, ti, tó, tu. Tatu!');
  D.querySelector('#preset').onclick=e=>{if(e.target.dataset.sure){S={prog:{},cromos:[],all:false};save();D.close();showMap()}else{e.target.dataset.sure=1;e.target.textContent='Tem a certeza? Toque outra vez'}};
  D.querySelector('#px').onclick=()=>D.close();
